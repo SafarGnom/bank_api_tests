@@ -33,18 +33,18 @@ pipeline {
                 sh '''
                     set -e
 
-                    echo "Python version:"
                     $PYTHON --version
 
-                    echo "Creating virtual environment..."
                     $PYTHON -m venv $VENV
 
-                    echo "Installing dependencies..."
-                    $VENV/bin/python -m pip install --upgrade pip
-                    $VENV/bin/pip install -r requirements.txt
+                    .venv/bin/python -m pip install --upgrade pip
+                    .venv/bin/pip install -r requirements.txt
 
-                    echo "Installing Playwright Chromium..."
-                    $VENV/bin/python -m playwright install chromium
+                    .venv/bin/python -m playwright install chromium
+
+                    mkdir -p reports/allure-results
+                    mkdir -p reports/api
+                    mkdir -p reports/ui
                 '''
             }
         }
@@ -52,36 +52,36 @@ pipeline {
         stage('API Tests') {
             when {
                 expression {
-                    params.TEST_TYPE == 'API' ||
-                    params.TEST_TYPE == 'ALL'
+                    params.TEST_TYPE in ['API', 'ALL']
                 }
             }
             steps {
-                sh '''
-                    mkdir -p reports/api
-
-                    .venv/bin/python -m pytest \
-                        -m api \
-                        --junitxml=reports/api/junit.xml
-                '''
+                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                    sh '''
+                        .venv/bin/python -m pytest \
+                            -m api \
+                            --junitxml=reports/api/junit.xml \
+                            --alluredir=reports/allure-results
+                    '''
+                }
             }
         }
 
         stage('UI Tests') {
             when {
                 expression {
-                    params.TEST_TYPE == 'UI' ||
-                    params.TEST_TYPE == 'ALL'
+                    params.TEST_TYPE in ['UI', 'ALL']
                 }
             }
             steps {
-                sh '''
-                    mkdir -p reports/ui
-
-                    .venv/bin/python -m pytest \
-                        -m ui \
-                        --junitxml=reports/ui/junit.xml
-                '''
+                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                    sh '''
+                        .venv/bin/python -m pytest \
+                            -m ui \
+                            --junitxml=reports/ui/junit.xml \
+                            --alluredir=reports/allure-results
+                    '''
+                }
             }
         }
     }
@@ -94,17 +94,27 @@ pipeline {
             )
 
             archiveArtifacts(
-                artifacts: 'reports/**/*.xml',
+                artifacts: 'reports/**/*.xml,reports/allure-results/**',
                 allowEmptyArchive: true
             )
+
+            allure([
+                includeProperties: false,
+                jdk: '',
+                results: [[path: 'reports/allure-results']]
+            ])
         }
 
         success {
             echo 'Pipeline completed successfully!'
         }
 
+        unstable {
+            echo 'Some tests failed. Check Allure report.'
+        }
+
         failure {
-            echo 'Pipeline failed! Check the test results and console output.'
+            echo 'Pipeline failed!'
         }
 
         cleanup {
