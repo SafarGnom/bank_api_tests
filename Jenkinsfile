@@ -5,19 +5,24 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
+        buildDiscarder(logRotator(
+            numToKeepStr: '20',
+            artifactNumToKeepStr: '10'
+        ))
     }
 
     parameters {
         choice(
             name: 'TEST_TYPE',
             choices: ['ALL', 'API', 'UI'],
-            description: 'Select which tests to run'
+            description: 'Select test type: ALL, API or UI'
         )
     }
 
     environment {
         PYTHON = 'python3'
         VENV = '.venv'
+        ALLURE_RESULTS = 'reports/allure-results'
     }
 
     stages {
@@ -33,18 +38,23 @@ pipeline {
                 sh '''
                     set -e
 
+                    echo "Python version:"
                     $PYTHON --version
 
-                    $PYTHON -m venv $VENV
+                    echo "Creating virtual environment..."
+                    $PYTHON -m venv "$VENV"
 
-                    .venv/bin/python -m pip install --upgrade pip
-                    .venv/bin/pip install -r requirements.txt
+                    echo "Installing dependencies..."
+                    "$VENV/bin/python" -m pip install --upgrade pip
+                    "$VENV/bin/pip" install -r requirements.txt
 
-                    .venv/bin/python -m playwright install chromium
+                    echo "Installing Playwright Chromium..."
+                    "$VENV/bin/python" -m playwright install chromium
 
-                    mkdir -p reports/allure-results
+                    echo "Preparing report directories..."
                     mkdir -p reports/api
                     mkdir -p reports/ui
+                    mkdir -p "$ALLURE_RESULTS"
                 '''
             }
         }
@@ -55,14 +65,24 @@ pipeline {
                     params.TEST_TYPE in ['API', 'ALL']
                 }
             }
+
             steps {
-                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                    sh '''
-                        .venv/bin/python -m pytest \
-                            -m api \
-                            --junitxml=reports/api/junit.xml \
-                            --alluredir=reports/allure-results
-                    '''
+                script {
+                    int result = sh(
+                        script: '''
+                            .venv/bin/python -m pytest \
+                                -m api \
+                                --junitxml=reports/api/junit.xml \
+                                --alluredir=reports/allure-results \
+                                --clean-alluredir
+                        ''',
+                        returnStatus: true
+                    )
+
+                    if (result != 0) {
+                        currentBuild.result = 'UNSTABLE'
+                        echo 'API tests failed. Continuing Pipeline.'
+                    }
                 }
             }
         }
@@ -73,14 +93,23 @@ pipeline {
                     params.TEST_TYPE in ['UI', 'ALL']
                 }
             }
+
             steps {
-                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                    sh '''
-                        .venv/bin/python -m pytest \
-                            -m ui \
-                            --junitxml=reports/ui/junit.xml \
-                            --alluredir=reports/allure-results
-                    '''
+                script {
+                    int result = sh(
+                        script: '''
+                            .venv/bin/python -m pytest \
+                                -m ui \
+                                --junitxml=reports/ui/junit.xml \
+                                --alluredir=reports/allure-results
+                        ''',
+                        returnStatus: true
+                    )
+
+                    if (result != 0) {
+                        currentBuild.result = 'UNSTABLE'
+                        echo 'UI tests failed. Continuing Pipeline.'
+                    }
                 }
             }
         }
@@ -88,37 +117,41 @@ pipeline {
 
     post {
         always {
-            junit(
-                testResults: 'reports/**/*.xml',
-                allowEmptyResults: true
-            )
+            script {
+                junit(
+                    testResults: 'reports/**/*.xml',
+                    allowEmptyResults: true
+                )
 
-            archiveArtifacts(
-                artifacts: 'reports/**/*.xml,reports/allure-results/**',
-                allowEmptyArchive: true
-            )
+                archiveArtifacts(
+                    artifacts: 'reports/**/*.xml,reports/allure-results/**',
+                    allowEmptyArchive: true
+                )
 
-            allure([
-                includeProperties: false,
-                jdk: '',
-                results: [[path: 'reports/allure-results']]
-            ])
+                allure([
+                    commandline: 'Allure',
+                    includeProperties: false,
+                    results: [[
+                        path: 'reports/allure-results'
+                    ]]
+                ])
+            }
         }
 
         success {
-            echo 'Pipeline completed successfully!'
+            echo 'All tests passed successfully!'
         }
 
         unstable {
-            echo 'Some tests failed. Check Allure report.'
+            echo 'Some tests failed. Check Allure Report.'
         }
 
         failure {
-            echo 'Pipeline failed!'
+            echo 'Pipeline failed. Check Console Output.'
         }
 
         cleanup {
-            echo 'Pipeline finished.'
+            echo 'Pipeline execution finished.'
         }
     }
 }
