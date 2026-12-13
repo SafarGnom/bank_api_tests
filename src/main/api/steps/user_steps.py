@@ -18,6 +18,7 @@ class UserSteps(BaseSteps):
             Endpoint.CREATE_ACCOUNT,
             ResponseSpecs.request_created()
         ).post()
+        self.create_obj.append(response)
         return response
 
     def create_account_bad(self,create_user_request: CreateUserRequest):
@@ -38,6 +39,7 @@ class UserSteps(BaseSteps):
             ResponseSpecs.request_created()
         ).post(create_credit_request)
 
+        self.create_obj.append(response)
         return response
 
     def get_credit_bad(self, create_user_credit_request: CreateCreditUserRequest, create_credit_request: CreateCreditRequest):
@@ -58,6 +60,7 @@ class UserSteps(BaseSteps):
             Endpoint.CREATE_ACCOUNT_DEPOSIT,
             ResponseSpecs.request_ok()
         ).post(create_deposit_request)
+        self.create_obj.append(response)
         return response
 
 
@@ -78,6 +81,7 @@ class UserSteps(BaseSteps):
             Endpoint.TRANSFER_BETWEEN_ACCOUNTS,
             ResponseSpecs.request_ok()
         ).post(transfer_between_accounts)
+        self.create_obj.append(response)
         return response
 
     def transfer_between_accounts_bad(self, create_user_request: CreateUserRequest,
@@ -98,6 +102,7 @@ class UserSteps(BaseSteps):
             Endpoint.REPAY_CREDIT,
             ResponseSpecs.request_ok()
         ).post(repay_credit_request)
+        self.create_obj.append(response)
 
         return response
 

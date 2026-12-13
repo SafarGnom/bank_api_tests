@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Any
 
@@ -18,13 +19,17 @@ class Config:
             with open(config_path, "r") as f:
                 for line in f:
                     if "=" in line:
-                        key, value = line.split("=")
-                        cls._dictionary[key] = value.strip()
+                        key, value = line.split("=", 1)
+                        cls._dictionary[key.strip()] = value.strip()
 
         return cls._isinstance
 
-
     @staticmethod
-    def fetch(key:str, default_value: Any = None) -> Any:
-        return Config()._dictionary.get(key, default_value)
+    def fetch(key: str, default_value: Any = None) -> Any:
+        if key == "backendUrl":
+            return os.getenv(
+                "API_URL",
+                Config()._dictionary.get(key, default_value)
+            )
 
+        return Config()._dictionary.get(key, default_value)

@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 
 from src.main.api.db.models.transaction_table import Transaction
 
@@ -23,12 +24,22 @@ class TransactionCrudDb:
             db: Session,
             account_id: int
     ) -> None:
-        transactions = db.query(Transaction).filter(
-            Transaction.to_account_id == account_id
-        ).all()
-
-        for transaction in transactions:
-            db.delete(transaction)
+        db.query(Transaction).filter(
+            or_(
+                Transaction.to_account_id == account_id,
+                Transaction.from_account_id == account_id
+            )
+        ).delete(synchronize_session=False)
 
         db.commit()
 
+    @staticmethod
+    def delete_transactions_by_credit_id(
+            db: Session,
+            credit_id: int
+    ) -> None:
+        db.query(Transaction).filter(
+            Transaction.credit_id == credit_id
+        ).delete(synchronize_session=False)
+
+        db.commit()

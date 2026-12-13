@@ -18,3 +18,19 @@ class CreditCrudDb:
         if credit:
             db.delete(credit)
             db.commit()
+
+    @staticmethod
+    def delete_credits_by_account_id(db: Session, account_id: int) -> None:
+        db.query(Credit).filter(
+            Credit.account_id == account_id
+        ).delete(synchronize_session=False)
+
+        db.commit()
+
+    @staticmethod
+    def get_credits_by_account_id(db: Session, account_id: int) -> list[Credit]:
+        return db.query(Credit).filter(
+            Credit.account_id == account_id
+        ).all()
+
+
