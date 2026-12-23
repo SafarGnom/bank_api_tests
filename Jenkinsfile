@@ -57,27 +57,33 @@ pipeline { // Объявление Jenkins pipeline
 
         stage('Setup Environment') { // Стадия подготовки окружения
             steps {
-                sh ''' // Выполнение скрипта в оболочке
-                    set -e // Прерывать выполнение при любой ошибке
+                sh '''
+                    # Прерывать выполнение при любой ошибке
+                    set -e
 
-                    echo "Python version:" // Вывести сообщение
-                    $PYTHON --version // Показать версию Python
+                    # Вывести версию Python
+                    echo "Python version:"
+                    $PYTHON --version
 
-                    echo "Creating virtual environment..." // Сообщить о создании venv
-                    $PYTHON -m venv "$VENV" // Создать виртуальное окружение в .venv
+                    # Создать виртуальное окружение
+                    echo "Creating virtual environment..."
+                    $PYTHON -m venv "$VENV"
 
-                    echo "Installing dependencies..." // Сообщить об установке зависимостей
-                    "$VENV/bin/python" -m pip install --upgrade pip // Обновить pip
-                    "$VENV/bin/pip" install -r requirements.txt // Установить пакеты из requirements.txt
+                    # Установить зависимости проекта
+                    echo "Installing dependencies..."
+                    "$VENV/bin/python" -m pip install --upgrade pip
+                    "$VENV/bin/pip" install -r requirements.txt
 
-                    echo "Installing Playwright Chromium..." // Сообщить о загрузке браузера
-                    "$VENV/bin/python" -m playwright install chromium // Скачать Chromium для Playwright
+                    # Установить Chromium для Playwright
+                    echo "Installing Playwright Chromium..."
+                    "$VENV/bin/python" -m playwright install chromium
 
-                    echo "Preparing report directories..." // Сообщить о подготовке папок
-                    mkdir -p reports/api // Создать каталог для API-отчётов
-                    mkdir -p reports/ui // Создать каталог для UI-отчётов
-                    mkdir -p reports/failed-tests // Создать каталог для отчётов повторного запуска
-                    mkdir -p "$ALLURE_RESULTS" // Создать каталог для результатов Allure
+                    # Создать директории для отчётов
+                    echo "Preparing report directories..."
+                    mkdir -p reports/api
+                    mkdir -p reports/ui
+                    mkdir -p reports/failed-tests
+                    mkdir -p "$ALLURE_RESULTS"
                 '''
             }
         }
@@ -155,7 +161,7 @@ pipeline { // Объявление Jenkins pipeline
                     def failedTests = readFile('FailedTests.txt').trim() // Прочитать список тестов
 
                     if (!failedTests) { // Если список пустой
-                        echo 'No failed tests found in previous build.' // Вывести сообщение
+                        echo 'No failed tests found in previous build.'
                     } else {
                         int result = sh( // Повторный запуск упавших тестов
                             script: '''
@@ -169,7 +175,7 @@ pipeline { // Объявление Jenkins pipeline
 
                         if (result != 0) { // Если повторный запуск снова завершился ошибкой
                             currentBuild.result = 'UNSTABLE' // Пометить сборку как нестабильную
-                            echo 'Previous failed tests still failing.' // Вывести сообщение
+                            echo 'Previous failed tests still failing.'
                         }
                     }
                 }
@@ -201,19 +207,19 @@ pipeline { // Объявление Jenkins pipeline
         }
 
         success { // Если сборка завершилась успешно
-            echo 'All tests passed successfully!' // Вывести сообщение об успехе
+            echo 'All tests passed successfully!'
         }
 
         unstable { // Если сборка помечена как UNSTABLE
-            echo 'Some tests failed. Check Allure Report.' // Сообщить о неуспешных тестах
+            echo 'Some tests failed. Check Allure Report.'
         }
 
         failure { // Если сборка завершилась с ошибкой
-            echo 'Pipeline failed. Check Console Output.' // Вывести сообщение об ошибке
+            echo 'Pipeline failed. Check Console Output.'
         }
 
         cleanup { // Финальная стадия очистки
-            echo 'Pipeline execution finished.' // Сообщить о завершении pipeline
+            echo 'Pipeline execution finished.'
         }
     }
 }
