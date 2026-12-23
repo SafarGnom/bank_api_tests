@@ -1,0 +1,1 @@
+src/main/ui/tests/ui/test_failed.py::TestFailed::test_open_vk
