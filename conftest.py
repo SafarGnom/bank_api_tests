@@ -5,7 +5,7 @@ from src.main.api.fixtures.db_fixture import *
 from src.main.api.fixtures.account_fixtures import *
 from playwright.sync_api import sync_playwright
 import pytest
-
+from pathlib import Path
 
 
 
@@ -16,7 +16,7 @@ def playwright_instance():
 
 @pytest.fixture(scope="session")
 def browser(playwright_instance):
-    browser = playwright_instance.chromium.launch(headless=True)
+    browser = playwright_instance.chromium.launch(headless=False)
     yield browser
     browser.close()
 
@@ -36,3 +36,27 @@ def auth_page(page):
     page.get_by_placeholder("Password").fill("secret_sauce")
     page.locator("#login-button").click()
     return page  # Возвращаем авторизованную страницу
+
+
+
+##################################################################
+
+failed_tests = set()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+
+    if report.failed:
+        failed_tests.add(item.nodeid)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    failed_file = Path(session.config.rootpath) / "FailedTests.txt"
+
+    failed_file.write_text(
+        "\n".join(sorted(failed_tests)),
+        encoding="utf-8"
+    )
